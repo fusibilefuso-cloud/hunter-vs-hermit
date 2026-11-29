@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(python3 -m http.server *)",
+      "Bash(mkdir -p *)",
+      "Bash(touch *)",
+      "Bash(ls *)",
+      "Bash(cat *)",
+      "Bash(find *)",
+      "Read(**)",
+      "Write(src/**)",
+      "Write(index.html)",
+      "Write(CLAUDE.md)",
+      "Write(package.json)",
+      "Write(.gitignore)",
+      "Write(assets/**)"
+    ],
+    "deny": [
+      "Bash(rm -rf /)",
+      "Bash(rm -rf ~)",
+      "Bash(sudo *)",
+      "Read(.env*)",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(git push *)"
+    ]
+  }
+}

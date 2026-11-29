@@ -1,0 +1,14 @@
+node_modules/
+.DS_Store
+*.log
+dist/
+.env
+Thumbs.db
+*.bak
+*.orig
+.env.*
+*.pem
+*.key
+.claude/settings.local.json
+.vscode/
+.idea/
