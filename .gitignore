@@ -12,3 +12,7 @@ Thumbs.db
 .claude/settings.local.json
 .vscode/
 .idea/
+
+# Config locale di Claude Code
+CLAUDE.md
+.claude/settings.json
