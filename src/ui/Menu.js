@@ -2,13 +2,13 @@
 // Menu.js — Schermata iniziale, restituisce Promise con scelta
 //
 // Nuovo flusso:
-//   1. Scegli modalità: Partita · Allenamento · vs AI
+//   1. Scegli modalità: Allenamento · vs AI
 //   2. Scegli ruolo: Hunter · Hermit
 //   3. (Solo Hunter) Scegli arma: Arco · Accetta
 //
 // Risolve con:
-//   { ruolo: 'hunter', opzione: 'arco'|'accetta', modalita: 'partita'|'allenamento'|'vsAI' }
-//   { ruolo: 'hermit', opzione: 'trappole',        modalita: 'partita'|'allenamento'|'vsAI' }
+//   { ruolo: 'hunter', opzione: 'arco'|'accetta', modalita: allenamento|vsAI }
+//   { ruolo: 'hermit', opzione: 'trappole',        modalita: allenamento|vsAI }
 // ============================================================
 
 import { creaPannello } from './SettingsPanel.js';
@@ -136,11 +136,6 @@ export class Menu {
       <div id="m-v-mod" class="m-vista">
       <div class="m-step-label" id="m-lbl-mod">Scegli la modalità</div>
       <div id="m-modalita">
-        <button class="m-mod-btn" data-mod="partita">
-          <div class="m-mod-ico">⚔</div>
-          <div class="m-mod-nome">PARTITA</div>
-          <div class="m-mod-desc">1 vs 1 locale.<br>Due giocatori.</div>
-        </button>
         <button class="m-mod-btn allena" data-mod="allenamento">
           <div class="m-mod-ico">⬡</div>
           <div class="m-mod-nome">ALLENAMENTO</div>

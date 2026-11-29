@@ -41,7 +41,7 @@ const stato = {
   aiHunter: null,       // AIHunter (modalità vsAI)
   aiHermit: null,       // AIHermit (modalità vsAI)
   ruoloLocale: null,
-  modalita: 'partita',  // 'partita' | 'allenamento' | 'vsAI'
+  modalita: 'vsAI',     // 'allenamento' | 'vsAI'
   inCorso:  false,
   finita:   false,
   bloccato: false,
@@ -145,10 +145,8 @@ async function avviaPartita() {
 
   if (stato.modalita === 'allenamento') {
     await _avviaAllenamento(scelta);
-  } else if (stato.modalita === 'vsAI') {
-    await _avviaVsAI(scelta);
   } else {
-    await _avviaPartitaNormale(scelta);
+    await _avviaVsAI(scelta);
   }
 
   _avviaAudio();
@@ -171,49 +169,6 @@ function _avviaAudio() {
   } catch (e) {
     console.warn(`${LOG} Audio non disponibile:`, e);
   }
-}
-
-// ---- Partita normale --------------------------------------
-
-async function _avviaPartitaNormale(scelta) {
-  stato.mappa = new Map(stato.scena);
-  stato.collisioni = new CollisionSystem(stato.scena);
-  stato.collisioni.aggiungiAlberi(stato.mappa.alberi);
-  stato.collisioni.impostaTerreno(stato.mappa);
-
-  stato.hunter = new Hunter(
-    stato.scena, stato.input,
-    new THREE.Vector3(-8, 0, -8),
-    scelta.ruolo === 'hunter' ? scelta.opzione : 'arco'
-  );
-  stato.hermit = new Hermit(
-    stato.scena, stato.input,
-    new THREE.Vector3(8, 0, 8),
-    stato.mappa
-  );
-
-  stato.hunter.locale = scelta.ruolo === 'hunter';
-  stato.hermit.locale = scelta.ruolo === 'hermit';
-  stato.hunter.vistaArma.m.gruppo.visible = stato.hunter.locale;
-
-  stato.hunter.impostaCollisioni(stato.collisioni);
-  stato.hermit.impostaCollisioni(stato.collisioni);
-  stato.combattimento = new CombatSystem(stato.scena, stato.mappa, stato.collisioni);
-  stato.hunter.impostaCombattimento(stato.combattimento);
-  stato.hunter.impostaDropManager(stato.combattimento.dropManager);
-  stato.hermit.impostaCombattimento(stato.combattimento);
-  stato.hermit.impostaDropManager(stato.combattimento.dropManager);
-
-  stato.hud = new HUD(scelta.ruolo);
-
-  // Minimap
-  stato.minimap = new MinimapSystem(stato.mappa, scelta.ruolo);
-  stato.combattimento.impostaMinimap(stato.minimap);
-  const localeNorm = scelta.ruolo === 'hunter' ? stato.hunter : stato.hermit;
-  localeNorm.impostaMinimap(stato.minimap);
-  stato.hermit.trappole?.impostaMinimap(stato.minimap);
-
-  console.log(`${LOG} Partita avviata — locale: ${scelta.ruolo}`);
 }
 
 // ---- vs AI ------------------------------------------------
@@ -442,10 +397,8 @@ function loop() {
   if (!stato.finita && stato.input.locked) {
     if (stato.modalita === 'allenamento') {
       _loopAllenamento(delta);
-    } else if (stato.modalita === 'vsAI') {
-      _loopVsAI(delta);
     } else {
-      _loopPartita(delta);
+      _loopVsAI(delta);
     }
     stato.pioggia?.aggiorna(delta);
   }
@@ -461,20 +414,6 @@ function loop() {
 
   stato.audio?.aggiornaAscoltatore(cameraAttiva); // orecchie = camera attiva
   if (cameraAttiva) stato.renderer.render(stato.scena, cameraAttiva);
-}
-
-function _loopPartita(delta) {
-  stato.hunter.aggiorna(delta, [stato.hermit]);
-  stato.hermit.aggiorna(delta, [stato.hunter]);
-  stato.combattimento.aggiorna(delta, [stato.hermit]);
-  const localeLP = stato.ruoloLocale === 'hunter' ? stato.hunter : stato.hermit;
-  stato.mappa?.aggiorna(delta, localeLP?.camera.position);
-  stato.hud.aggiorna(localeLP, delta);
-  if (stato.minimap) {
-    const euler = new THREE.Euler().setFromQuaternion(localeLP.camera.quaternion, 'YXZ');
-    stato.minimap.aggiorna(delta, localeLP.camera.position, euler.y, stato.input.tasti);
-  }
-  verificaFinePartita();
 }
 
 function _loopVsAI(delta) {
@@ -568,22 +507,6 @@ function verificaFinePartitaVsAI() {
   const haVinto = vincitore === locale;
   stato.pausa.mostraFine(haVinto ? locale : (locale === 'hunter' ? 'hermit' : 'hunter'));
   console.log(`${LOG} Fine vsAI — vincitore: ${vincitore}`);
-}
-
-// ---- Fine partita (solo modalità normale) ----------------
-
-function verificaFinePartita() {
-  let vincitore = null;
-  if (!stato.hunter.vivo)      vincitore = 'hermit';
-  else if (!stato.hermit.vivo) vincitore = 'hunter';
-  if (!vincitore) return;
-
-  stato.finita = true;
-  stato.input.reset();
-  document.body.classList.add('in-pausa');
-  if (document.pointerLockElement) document.exitPointerLock();
-  stato.pausa.mostraFine(vincitore);
-  console.log(`${LOG} ${vincitore} vince!`);
 }
 
 // ---- Avvio -----------------------------------------------
