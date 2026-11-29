@@ -11,6 +11,8 @@
 //   { ruolo: 'hermit', opzione: 'trappole',        modalita: 'partita'|'allenamento'|'vsAI' }
 // ============================================================
 
+import { creaPannello } from './SettingsPanel.js';
+
 export class Menu {
   mostra() {
     return new Promise(resolve => this._creaDOM(resolve));
@@ -112,9 +114,21 @@ export class Menu {
         }
         #m-indietro:hover { border-color:rgba(180,210,140,.8); background:rgba(180,210,140,.06); }
 
+        #m-impostazioni {
+          position:fixed; top:18px; right:18px; border:1px solid rgba(180,210,140,.3); padding:9px 16px;
+          font-family:'Courier New',monospace; font-size:.68rem; letter-spacing:.15em; text-transform:uppercase;
+          color:#c8d8b0; background:none; cursor:pointer; transition:border-color .2s, background .2s;
+        }
+        #m-impostazioni:hover { border-color:rgba(180,210,140,.9); background:rgba(180,210,140,.07); }
+        #m-pannello-imp {
+          position:fixed; inset:0; background:#0a1208; z-index:5;
+          display:flex; align-items:center; justify-content:center;
+        }
+
         #m-tasti { position:fixed; bottom:20px; font-size:.62rem; opacity:.28; letter-spacing:.1em; }
       </style>
 
+      <button id="m-impostazioni">⚙ Impostazioni</button>
       <div id="m-titolo">HUNTER VS HERMIT</div>
       <div id="m-sub">1 vs 1 — Prototype</div>
 
@@ -180,6 +194,14 @@ export class Menu {
       <div id="m-tasti">WASD movimento · Mouse mira · Click / Spazio azione · E piazza-raccogli · F alterna arma/trappola · ESC pausa</div>
     `;
     document.body.appendChild(el);
+
+    // Impostazioni: pannello a tutto schermo sopra il menu
+    el.querySelector('#m-impostazioni').addEventListener('click', () => {
+      const velo = document.createElement('div');
+      velo.id = 'm-pannello-imp';
+      velo.appendChild(creaPannello({ onChiudi: () => velo.remove() }));
+      el.appendChild(velo);
+    });
 
     let modalita = null, ruolo = null, opzione = null;
 

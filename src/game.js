@@ -18,6 +18,10 @@ import { HUD }             from './ui/HUD.js';
 import { Menu }            from './ui/Menu.js';
 import { MinimapSystem }   from './ui/MinimapSystem.js';
 import { PauseMenu }       from './ui/PauseMenu.js';
+import { AudioSystem }     from './systems/audio/AudioSystem.js';
+import { Pioggia }         from './systems/audio/Pioggia.js';
+import { Impostazioni }    from './systems/Impostazioni.js';
+import { coloreCielo }     from './world/Atmosfera.js';
 
 const LOG = SETTINGS.DEBUG.LOG_PREFIX;
 
@@ -29,6 +33,8 @@ const stato = {
   // ricreati a ogni partita/allenamento
   scena: null, orologio: null, mappa: null, collisioni: null, combattimento: null,
   hunter: null, hermit: null, hud: null,
+  audio: null,          // AudioSystem (creato una volta, riusato)
+  pioggia: null,        // Pioggia (suono ambientale della partita)
   minimap: null,        // MinimapSystem (minimap HUD)
   timer: null,          // { secondi, el } — conto alla rovescia vsAI
   training: null,       // TrainingSystem attivo (solo modalità allenamento)
@@ -94,7 +100,27 @@ function inizializza() {
   stato.input = new InputSystem();
   stato.pausa = new PauseMenu({ onRiprendi: riprendi, onEsci: esciAlMenu });
   document.addEventListener('pointerlockchange', onPointerLockChange);
+  collegaImpostazioni();
   avviaPartita();
+}
+
+// Impostazioni: i cambi (anche da pausa) si applicano subito a audio e atmosfera
+function collegaImpostazioni() {
+  Impostazioni.suCambio(chiave => {
+    if (chiave === 'giorno') {
+      if (stato.scena) stato.scena.background = new THREE.Color(coloreCielo(Impostazioni.giorno));
+      stato.mappa?.atmosfera.applica(Impostazioni.giorno); // luci + fog (assente in allenamento Hunter)
+    } else {
+      stato.audio?.aggiornaVolume();
+    }
+  });
+  // Slider rilasciato: suono di prova (l'audio è sospeso in menu e pausa)
+  Impostazioni.suAnteprima(() => {
+    try {
+      stato.audio ??= new AudioSystem(); // creato da un gesto utente, quindi consentito
+      stato.audio.anteprima();
+    } catch (e) { console.warn(`${LOG} Audio non disponibile:`, e); }
+  });
 }
 
 // ---- Ciclo di una partita ---------------------------------
@@ -113,7 +139,7 @@ async function avviaPartita() {
 
   // Scena comune
   stato.scena = new THREE.Scene();
-  stato.scena.background = new THREE.Color(SETTINGS.MAPPA.COLORE_CIELO);
+  stato.scena.background = new THREE.Color(coloreCielo(Impostazioni.giorno));
   stato.orologio = new THREE.Clock();
   stato.inCorso  = true;
 
@@ -125,7 +151,26 @@ async function avviaPartita() {
     await _avviaPartitaNormale(scelta);
   }
 
+  _avviaAudio();
   stato.rafId = requestAnimationFrame(loop);
+}
+
+// Audio: contesto creato una volta (dopo il click del menu), pioggia e passi a ogni partita.
+// Un errore audio non deve mai fermare il gioco.
+function _avviaAudio() {
+  try {
+    stato.audio ??= new AudioSystem();
+    stato.audio.riprendi();
+    stato.pioggia = new Pioggia(stato.audio);
+    stato.pioggia.avvia();
+    const locale = stato.ruoloLocale === 'hunter' ? stato.hunter : stato.hermit;
+    locale?.impostaAudio(stato.audio, stato.mappa);
+    // Avversari IA: i loro passi sono sorgenti 3D
+    stato.aiHunter?.impostaAudio(stato.audio, stato.mappa);
+    stato.aiHermit?.impostaAudio(stato.audio, stato.mappa);
+  } catch (e) {
+    console.warn(`${LOG} Audio non disponibile:`, e);
+  }
 }
 
 // ---- Partita normale --------------------------------------
@@ -329,6 +374,8 @@ function terminaPartita() {
   stato.training?.distruggi();
   stato.aiHunter?.distruggi();
   stato.aiHermit?.distruggi();
+  stato.pioggia?.ferma();
+  stato.audio?.sospendi();
   stato.hud?.distruggi();
   stato.minimap?.distruggi();
   stato.combattimento?.dropManager?.distruggi();
@@ -338,7 +385,7 @@ function terminaPartita() {
 
   stato.collisioni = stato.combattimento = null;
   stato.scena = stato.mappa = stato.hunter = stato.hermit = stato.hud = stato.training = null;
-  stato.aiHunter = stato.aiHermit = stato.minimap = null;
+  stato.aiHunter = stato.aiHermit = stato.minimap = stato.pioggia = null;
   console.log(`${LOG} Sessione terminata`);
 }
 
@@ -357,7 +404,9 @@ function onPointerLockChange() {
     stato.pausa.nascondi();
     document.body.classList.remove('in-pausa');
     stato.orologio.getDelta();
+    stato.audio?.riprendi();
   } else if (stato.bloccato) {
+    stato.audio?.sospendi();
     stato.input.reset();
     document.body.classList.add('in-pausa');
     stato.pausa.mostraPausa();
@@ -398,6 +447,7 @@ function loop() {
     } else {
       _loopPartita(delta);
     }
+    stato.pioggia?.aggiorna(delta);
   }
 
   // Camera attiva: in allenamento Hermit può usare il POV ghost (tasto V)
@@ -409,6 +459,7 @@ function loop() {
     cameraAttiva = locale?.camera;
   }
 
+  stato.audio?.aggiornaAscoltatore(cameraAttiva); // orecchie = camera attiva
   if (cameraAttiva) stato.renderer.render(stato.scena, cameraAttiva);
 }
 

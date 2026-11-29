@@ -4,7 +4,7 @@
 //   • Zone bosco fitto (cluster impenetrabili)
 //   • Distribuzione alberi: 30% BigTree / 25% MedTree / 45% Tree
 //   • Cespugli e rocce decorative
-//   • Atmosfera notturna: FogExp2 nera, luci fredde ridotte
+//   • Atmosfera (Atmosfera.js): notte con FogExp2 e luna, oppure giorno senza fog
 //   • Pioggia (Points particle system)
 // ============================================================
 
@@ -13,6 +13,8 @@ import { Bush }     from './props/Bush.js';
 import { Sentieri } from './Sentieri.js';
 import { piantaAlberi } from './Foresta.js';
 import { Pozzanghere } from './Pozzanghere.js';
+import { Atmosfera } from './Atmosfera.js';
+import { Impostazioni } from '../systems/Impostazioni.js';
 
 const { MAPPA } = SETTINGS;
 const METÀ = MAPPA.LARGHEZZA / 2;
@@ -36,8 +38,7 @@ export class Map {
     this._creaVegetazione();
     this._creaRocce();
     this.pozzanghere = new Pozzanghere(this, this._rng(MAPPA.SEED + 31));
-    this._creaLuci();
-    this._creaFog();
+    this.atmosfera = new Atmosfera(scena, Impostazioni.giorno); // luci + fog (notte/giorno)
     this._creaPioggia();
     this._creaConfini();
 
@@ -203,37 +204,6 @@ export class Map {
       this.scena.add(mesh);
       this._rocce.push(mesh);
     }
-  }
-
-  // ---- Luci notturne -----------------------------------------
-
-  _creaLuci() {
-    // Luce ambientale quasi nulla — notte profonda
-    this.scena.add(new THREE.AmbientLight(0x2a3a4a, MAPPA.LUNA.AMBIENTE));
-
-    // Luna fredda/blu, angolo basso
-    const luna = new THREE.DirectionalLight(MAPPA.LUNA.COLORE, MAPPA.LUNA.INTENSITA);
-    luna.position.set(-20, 30, -15);
-    luna.castShadow = true;
-    luna.shadow.mapSize.set(2048, 2048);
-    Object.assign(luna.shadow.camera, {
-      near: 0.5, far: 200, left: -90, right: 90, bottom: -90, top: 90,
-    });
-    luna.shadow.bias = -0.0005;
-    this.scena.add(luna);
-
-    // Luce supplementare verde-nera da terra (bioluminescenza muschio)
-    const bioLuce = new THREE.HemisphereLight(0x3a4f6a, 0x0c140c, MAPPA.LUNA.EMISFERO);
-    this.scena.add(bioLuce);
-  }
-
-  // ---- Fog notturna ------------------------------------------
-
-  _creaFog() {
-    // FogExp2 → decadimento esponenziale, più realistico di notte
-    // density 0.045 → visibilità ~20-25u
-    this.scena.background = new THREE.Color(MAPPA.COLORE_CIELO);
-    this.scena.fog = new THREE.FogExp2(MAPPA.COLORE_CIELO, MAPPA.LUNA.FOG);
   }
 
   // ---- Pioggia (particle system) -----------------------------

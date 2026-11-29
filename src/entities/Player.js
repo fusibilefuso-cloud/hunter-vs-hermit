@@ -7,6 +7,7 @@ import { SandboxSystem } from '../systems/SandboxSystem.js';
 import { Energia }       from './Energia.js';
 import { aggiornaVerticale } from './PlayerFisica.js';
 import { immobilizza, brucia, aggiornaStati } from './StatiPlayer.js';
+import { Passi }         from '../systems/audio/Passi.js';
 
 const { PLAYER } = SETTINGS;
 const _PI_2 = Math.PI / 2;
@@ -25,6 +26,7 @@ export class Player {
     this._ustione  = 0;   // s di ustione residua
     this.staCorrendo = false;
     this.accovacciato = false;
+    this.passi = null;         // suono dei passi (solo giocatore locale, vedi impostaAudio)
     this.combattimento = null; // impostato da game.js (impostaCombattimento)
     this.dropManager   = null;
     this.suggerimentoRaccolta = '';
@@ -76,6 +78,7 @@ export class Player {
     this._aggiornaStato(delta);
     this._aggiornaMovimento(delta);
     this._aggiornaVerticale(delta);
+    this.passi?.aggiorna(delta);
     this.sandbox.aggiorna(delta, bersagli);
   }
 
@@ -157,6 +160,7 @@ export class Player {
   _usaOggetto(tipo, inventario) { return false; } // false → distrazione
 
   impostaMinimap(mm) { this._minimap = mm; }
+  impostaAudio(audio, mappa) { this.passi = new Passi(audio, this, mappa); }
 
   // fonte: 'trappola' | 'fuoco' | 'albero' | undefined (colpo diretto)
   subiDanno(q, fonte) {

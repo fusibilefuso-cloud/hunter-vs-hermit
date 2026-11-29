@@ -110,6 +110,7 @@ export class AIHunter extends Player {
 
     const muoveAI = this._stato !== 'spara';
     this._charBody?.aggiorna(this.camera.position, this._yawAI, delta, muoveAI);
+    this.passi?.aggiorna(delta); // passi udibili (audio 3D)
   }
 
   _aggiornaPattuglia(delta) {

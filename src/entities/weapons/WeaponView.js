@@ -83,7 +83,8 @@ export class WeaponView {
     if (this._anim >= 0) this._anim += delta;
 
     const g = this.m.gruppo;
-    const f = this._t * (s.inCorsa ? 13 : 9);
+    // fase dei passi se c'è l'audio (|cos| minimo = piede a terra), altrimenti a tempo
+    const f = s.fase ?? this._t * (s.inCorsa ? 13 : 9);
     g.position.set(
       this._base.x + Math.sin(f) * 0.012 * this._passo,
       this._base.y + Math.abs(Math.cos(f)) * 0.014 * this._passo,

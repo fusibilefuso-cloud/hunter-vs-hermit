@@ -3,6 +3,8 @@
 // Permette di riprendere o uscire tornando alla selezione ruolo
 // ============================================================
 
+import { creaPannello } from './SettingsPanel.js';
+
 const STILE = `
   <style>
     .pm-overlay {
@@ -51,6 +53,7 @@ export class PauseMenu {
       <div class="pm-titolo">PAUSA</div>
       <div class="pm-sub">Partita sospesa</div>
       <button class="pm-btn" data-az="riprendi">▶ Riprendi</button>
+      <button class="pm-btn" data-az="impostazioni">⚙ Impostazioni</button>
       <button class="pm-btn pm-esci" data-az="chiedi">⟵ Torna alla selezione</button>
       <div class="pm-conferma">
         <div class="pm-conferma-testo">Abbandonare la partita?<br>I progressi andranno persi.</div>
@@ -80,9 +83,25 @@ export class PauseMenu {
   _crea(html) {
     this.el = document.createElement('div');
     this.el.className = 'pm-overlay';
-    this.el.innerHTML = STILE + html;
+    this.el.innerHTML = STILE + '<div class="pm-main" style="display:contents">' + html + '</div>';
     this.el.addEventListener('click', e => this._onClick(e));
     document.body.appendChild(this.el);
+  }
+
+  // Sostituisce temporaneamente il menu con il pannello impostazioni
+  _apriImpostazioni() {
+    const overlay = this.el, main = overlay?.querySelector('.pm-main');
+    if (!main) return;
+    main.style.display = 'none';
+    const pannello = creaPannello({
+      onChiudi: () => {
+        pannello.remove();
+        if (!overlay.isConnected) return;
+        main.style.display = 'contents';
+        overlay.querySelector('[data-az="impostazioni"]')?.focus();
+      },
+    });
+    overlay.appendChild(pannello);
   }
 
   _onClick(e) {
@@ -90,6 +109,7 @@ export class PauseMenu {
     const conferma = this.el?.querySelector('.pm-conferma');
     switch (az) {
       case 'riprendi': this.onRiprendi(); break;
+      case 'impostazioni': this._apriImpostazioni(); break;
       case 'chiedi':   conferma?.classList.add('vis'); break;
       case 'annulla':  conferma?.classList.remove('vis'); break;
       case 'esci':     this.nascondi(); this.onEsci(); break;

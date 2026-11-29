@@ -17,6 +17,8 @@ export const SETTINGS = {
     NUM_CLUSTER_BOSCO: 7,     // zone fitte impenetrabili
     DISTANZA_ALBERI: 1.0,     // distanza minima tra tronchi (bosco fitto)
     LUNA: { COLORE: 0x7f94d0, INTENSITA: 0.85, AMBIENTE: 0.13, EMISFERO: 0.11, FOG: 0.042 },
+    // Modalità giorno (impostazione): niente fog, cielo azzurro, luce piena
+    GIORNO: { COLORE_CIELO: 0x8ec3e8, COLORE_SOLE: 0xfff0d0, INTENSITA: 1.5, AMBIENTE: 0.85, EMISFERO: 0.9 },
     POZZANGHERE: {
       NUM: 38,
       RAGGIO_MIN: 1.2,
@@ -156,6 +158,41 @@ export const SETTINGS = {
     INTERVALLO_TRAPPOLA:   8,
     DISTANZA_MIN_TRAPPOLE: 5,
     WAYPOINT_TIMEOUT:      15,
+  },
+  // ---- Impostazioni utente (persistite in localStorage) --------
+  IMPOSTAZIONI: {
+    CHIAVE_STORAGE: 'hh-impostazioni',
+    DEFAULT: { audioDisattivo: false, volume: 1, giorno: false }, // volume 0..1 (× AUDIO.VOLUME_MASTER)
+  },
+  // ---- Audio (sintesi procedurale Web Audio, nessun file) -----
+  AUDIO: {
+    VOLUME_MASTER: 0.8,
+    // Suoni 3D (passi dell'avversario): attenuazione 'inverse' + filtro che attutisce da lontano
+    POSIZIONALE: {
+      DIST_RIF: 2.5,          // sotto questa distanza volume pieno
+      ROLLOFF: 1.2,           // più alto = il volume cala più in fretta
+      DIST_MAX: 35,           // oltre non si sente (e non si creano nodi audio)
+      FILTRO_MAX: 16000,      // taglio alti a distanza zero
+      FILTRO_MIN: 1800,
+      FILTRO_PER_UNITA: 0.15, // freq = FILTRO_MAX / (1 + distanza × questo)
+    },
+    PIOGGIA: {
+      VOLUME: 0.5,
+      GOCCE_FOGLIE: 14,     // tic di gocce sulle foglie al secondo
+      GOCCE_CHIOMA: 1.2,    // "plink" più grossi che cadono dalla chioma al secondo
+    },
+    PASSI: {
+      VOLUME: 0.9,
+      // Lunghezza di un passo in unità di gioco (determina cadenza e fase del bob)
+      LUNGHEZZA: { CAMMINATA: 3.6, CORSA: 4.7, ACCOVACCIATO: 2.5 },
+      VOLUME_STILE: { CAMMINATA: 0.55, CORSA: 1.0, ACCOVACCIATO: 0.2 },
+      LUNGHEZZA_IA: 2.2,       // lunghezza passo delle IA (vanno a 3–6 u/s)
+      VELOCITA_CORSA_IA: 5,    // sopra questa velocità l'IA "corre" (passo più forte)
+      VOLUME_IA: 1.3,          // le IA sono lontane: compensa un po' l'attenuazione
+      LARGHEZZA_SENTIERO_EXTRA: 0.3, // tolleranza oltre il bordo del sentiero
+      ATTERRAGGIO_MIN: 2.5,   // velocità verticale minima (u/s) per sentire l'atterraggio
+      ATTERRAGGIO_MAX: 14,    // velocità a cui l'atterraggio è al massimo volume
+    },
   },
   DEBUG: {
     MOSTRA_HITBOX: false,

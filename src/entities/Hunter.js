@@ -138,6 +138,7 @@ export class Hunter extends Player {
     this.vistaArma.aggiorna(delta, {
       inMovimento:   x !== 0 || z !== 0,
       inCorsa:       this.staCorrendo,
+      fase:          this.passi?.fase, // bob sincronizzato ai passi
       frecciaPronta: this.tipoArma === 'arco' && this.frecce > 0 && this._cooldown <= ARCO.CADENZA * 0.5,
       carica:        this.tipoArma === 'arco' ? this._carica : this._caricaAccetta,
       parando:       this.parando,

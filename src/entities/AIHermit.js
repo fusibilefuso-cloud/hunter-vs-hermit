@@ -87,6 +87,7 @@ export class AIHermit extends Player {
 
     const muove = this._stato !== 'piazza';
     this._charBody?.aggiorna(this.camera.position, this._yawAI, delta, muove);
+    this.passi?.aggiorna(delta); // passi udibili (audio 3D)
   }
 
   _aggiornaVaga(delta) {
