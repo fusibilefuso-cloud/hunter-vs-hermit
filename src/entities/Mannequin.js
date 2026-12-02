@@ -27,7 +27,7 @@ const RAGGIO     = 0.4;
 const COL_OK     = 0x44aa44;  // verde
 const COL_MEDIO  = 0xe89020;  // arancio
 const COL_BASSO  = 0xc0392b;  // rosso
-const COL_FLASH  = 0xffffff;  // bianco al colpo
+const COL_FLASH  = 0xff2020;  // rosso al colpo
 
 export class Mannequin {
   constructor(scena, posizione) {

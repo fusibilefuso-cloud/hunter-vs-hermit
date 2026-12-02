@@ -13,6 +13,9 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Documento di design del loop (privato)
+docs/LOOP.md
+
 # Config locale di Claude Code
 CLAUDE.md
 .claude/settings.json

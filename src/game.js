@@ -22,6 +22,10 @@ import { AudioSystem }     from './systems/audio/AudioSystem.js';
 import { Pioggia }         from './systems/audio/Pioggia.js';
 import { Impostazioni }    from './systems/Impostazioni.js';
 import { coloreCielo }     from './world/Atmosfera.js';
+import { PreLobby }        from './ui/PreLobby.js';
+import { LoopHud }         from './ui/LoopHud.js';
+import { LoopPartita }     from './systems/loop/LoopPartita.js';
+import { Salvataggio }     from './systems/loop/Salvataggio.js';
 
 const LOG = SETTINGS.DEBUG.LOG_PREFIX;
 
@@ -40,6 +44,9 @@ const stato = {
   training: null,       // TrainingSystem attivo (solo modalità allenamento)
   aiHunter: null,       // AIHunter (modalità vsAI)
   aiHermit: null,       // AIHermit (modalità vsAI)
+  loop: null,           // LoopPartita (hoken, solo vsAI)
+  loopHud: null,        // LoopHud (hoken in mano, loot, suggerimenti)
+  taglia: 0,            // hoken portati in questa partita (scelti in pre-lobby)
   ruoloLocale: null,
   modalita: 'vsAI',     // 'allenamento' | 'vsAI'
   inCorso:  false,
@@ -125,10 +132,25 @@ function collegaImpostazioni() {
 
 // ---- Ciclo di una partita ---------------------------------
 
-async function avviaPartita() {
-  document.body.classList.add('in-menu');
-  const scelta = await new Menu().mostra();
-  document.body.classList.remove('in-menu');
+// serie: { ruolo, opzione, taglia } → nuova partita vs AI senza passare dai menu (hoken già in mano)
+async function avviaPartita(serie = null) {
+  let scelta, taglia = 0;
+  if (serie) {
+    scelta = { ruolo: serie.ruolo, opzione: serie.opzione, modalita: 'vsAI' };
+    taglia = serie.taglia;
+  } else {
+    document.body.classList.add('in-menu');
+    for (;;) {
+      scelta = await new Menu().mostra();
+      if (scelta.modalita !== 'vsAI') break;
+      const pre = await new PreLobby(scelta.ruolo).mostra(); // stash, conversione, hoken da portare
+      if (pre) { taglia = pre.taglia; break; }                // null = indietro al menu
+    }
+    document.body.classList.remove('in-menu');
+  }
+  stato.taglia = taglia;
+  stato.inSerie = !!serie;   // hoken già in mano: non prelevarli di nuovo dallo stash
+  stato.ultimaScelta = scelta;
   console.log(`${LOG} Scelta: ruolo=${scelta.ruolo} opzione=${scelta.opzione} modalita=${scelta.modalita}`);
 
   stato.ruoloLocale = scelta.ruolo;
@@ -149,7 +171,7 @@ async function avviaPartita() {
     await _avviaVsAI(scelta);
   }
 
-  _avviaAudio();
+  if (stato.modalita !== 'allenamento') _avviaAudio(); // allenamento: silenzio
   stato.rafId = requestAnimationFrame(loop);
 }
 
@@ -244,9 +266,22 @@ async function _avviaVsAI(scelta) {
     stato.hermit.trappole?.impostaMinimap(stato.minimap);
   }
 
+  _creaLoop(scelta.ruolo);
+
   // Timer 3 minuti
   stato.timer = _creaTimer();
   console.log(`${LOG} vsAI avviato — locale: ${scelta.ruolo}`);
+}
+
+// Loop hoken: preleva dallo stash la taglia scelta e crea regole + HUD
+function _creaLoop(ruolo) {
+  const locale = ruolo === 'hunter' ? stato.hunter : stato.hermit;
+  const ia     = ruolo === 'hunter' ? stato.aiHermit : stato.aiHunter;
+  if (!stato.inSerie && !Salvataggio.preleva(stato.taglia)) stato.taglia = 0; // stash cambiato: si parte a mani vuote
+  stato.loop = new LoopPartita({
+    ruolo, taglia: stato.taglia, scena: stato.scena, mappa: stato.mappa, locale, ia,
+  });
+  stato.loopHud = new LoopHud();
 }
 
 // ---- Allenamento ------------------------------------------
@@ -335,6 +370,9 @@ function terminaPartita() {
   stato.minimap?.distruggi();
   stato.combattimento?.dropManager?.distruggi();
   _distruggiTimer();
+  stato.loop?.distruggi();
+  stato.loopHud?.distruggi();
+  stato.loop = stato.loopHud = null;
   stato.renderer.renderLists.dispose();
   stato.renderer.clear();
 
@@ -346,6 +384,7 @@ function terminaPartita() {
 
 function esciAlMenu() {
   if (document.pointerLockElement) document.exitPointerLock();
+  stato.loop?.abbandona(); // uscita a partita in corso: gli hoken in mano sono persi
   terminaPartita();
   avviaPartita();
 }
@@ -452,6 +491,8 @@ function _loopVsAI(delta) {
   }
 
   _aggiornaTimer(delta);
+  stato.loop?.aggiorna(delta, !!stato.timer && stato.timer.secondi <= 0);
+  stato.loopHud?.aggiorna(stato.loop);
   verificaFinePartitaVsAI();
 }
 
@@ -474,8 +515,13 @@ function _loopAllenamento(delta) {
 // ---- Fine partita vs AI ----------------------------------
 
 function verificaFinePartitaVsAI() {
+  // Con il loop hoken è LoopPartita a decidere l'esito (uccisione, loot, timer)
+  if (stato.loop) {
+    if (stato.loop.fase === 'scelta') _mostraScelta(stato.loop);
+    else if (stato.loop.esito) _mostraEsito(stato.loop.esito);
+    return;
+  }
   let vincitore = null;
-
   // Timer scaduto → se l'Hermit è sopravvissuto, vince
   if (stato.timer && stato.timer.secondi <= 0) {
     if (stato.ruoloLocale === 'hermit') {
@@ -507,6 +553,36 @@ function verificaFinePartitaVsAI() {
   const haVinto = vincitore === locale;
   stato.pausa.mostraFine(haVinto ? locale : (locale === 'hunter' ? 'hermit' : 'hunter'));
   console.log(`${LOG} Fine vsAI — vincitore: ${vincitore}`);
+}
+
+// Eremita vincitore: resta nella lobby (nuovo Hunter) oppure esce
+function _mostraScelta(loop) {
+  stato.finita = true;
+  stato.input.reset();
+  document.body.classList.add('in-pausa');
+  if (document.pointerLockElement) document.exitPointerLock();
+  stato.pausa.mostraScelta({ pila: loop.pila, tassa: loop.tassaUscita }, az => {
+    loop.scegli(az);
+    const e = loop.esito;
+    if (e?.continua) _continuaSerie(e.portati);
+    else _mostraEsito(e);
+  });
+}
+
+function _continuaSerie(taglia) {
+  const { ruolo, opzione } = stato.ultimaScelta;
+  document.body.classList.remove('in-pausa');
+  terminaPartita();
+  avviaPartita({ ruolo, opzione, taglia });
+}
+
+function _mostraEsito(esito) {
+  stato.finita = true;
+  stato.input.reset();
+  document.body.classList.add('in-pausa');
+  if (document.pointerLockElement) document.exitPointerLock();
+  stato.pausa.mostraRisultato(esito);
+  console.log(`${LOG} Fine vsAI (loop) — ${esito.titolo}`);
 }
 
 // ---- Avvio -----------------------------------------------

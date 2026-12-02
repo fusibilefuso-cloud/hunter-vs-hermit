@@ -127,6 +127,7 @@ export class CharBody {
    */
   aggiorna(pos, yaw, delta, muove) {
     this._t += delta;
+    this._aggiornaTick();
 
     // Posizione: piedi sul suolo (pos.y da camera che è a h 1.6)
     this.gruppo.position.set(pos.x, pos.y - 1.6, pos.z);
@@ -152,6 +153,24 @@ export class CharBody {
 
     // Oscillazione torso lieve
     this._torso.rotation.z = Math.sin(phase * 0.5) * (muove ? 0.03 : 0.01);
+  }
+
+  /** Tick rosso su tutto il corpo: segnala che il bersaglio è stato colpito. */
+  tickRosso() {
+    this._tickFino = performance.now() + 180;
+    this._mats ??= [...new Set([this._torso, this._testa, this._braccioR, this._gambaR].map(m => m.material))];
+    for (const m of this._mats) { m.emissive.setHex(0xff1010); m.emissiveIntensity = 1.2; }
+  }
+
+  _aggiornaTick() {
+    if (!this._tickFino) return;
+    const resto = this._tickFino - performance.now();
+    if (resto <= 0) {
+      for (const m of this._mats) m.emissiveIntensity = 0;
+      this._tickFino = 0;
+    } else {
+      for (const m of this._mats) m.emissiveIntensity = 1.2 * resto / 180;
+    }
   }
 
   distruggi() {

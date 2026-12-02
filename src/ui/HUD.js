@@ -81,8 +81,8 @@ export class HUD {
         .inv-slot.vuoto    { opacity:.3; border-style:dashed; }
         .inv-slot.sel      { border-color:#e8c84a; background:rgba(232,200,74,.18); }
         /* Ferito (<50% vita): bordi rossi e schermo più scuro */
-        #hud-ferito { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .4s;
-          background:radial-gradient(ellipse at center, rgba(0,0,0,.25) 35%, rgba(150,0,0,.8) 100%); }
+        #hud-ferito { position:absolute; inset:0; pointer-events:none; }
+        #hud-flash  { position:absolute; inset:0; pointer-events:none; opacity:0; background:rgba(220,0,0,.35); }
         /* Barra di carica (arco / colpo carico), sotto il mirino */
         #hud-carica { position:absolute; left:50%; top:54%; transform:translateX(-50%);
           width:90px; height:5px; background:rgba(255,255,255,.15); border-radius:3px;
@@ -93,6 +93,7 @@ export class HUD {
         #hud-craft-hint   { font-size:10px; opacity:.5; margin-top:3px; letter-spacing:.06em; }
       </style>
       <div id="hud-ferito"></div>
+      <div id="hud-flash"></div>
       <div id="hud">
         <div id="hud-top">
           <div id="hud-vita-wrapper">
@@ -139,6 +140,7 @@ export class HUD {
     this._elInv    = document.getElementById('hud-inventario');
     this._elCraft  = document.getElementById('hud-craft-hint');
     this._elFerito = document.getElementById('hud-ferito');
+    this._elFlash  = document.getElementById('hud-flash');
     this._elCarica = document.getElementById('hud-carica');
     this._elCaricaF = document.getElementById('hud-carica-fill');
     this._cache    = {};
@@ -239,10 +241,24 @@ export class HUD {
     else if (this.ruolo === 'hermit' && this._elTrap) this._aggiornaTrappoleHermit(player);
     this._aggiornaInventario(player);
 
-    // Ferito: intensità crescente sotto la soglia di vita
-    const soglia = SETTINGS.SANDBOX.SOGLIA_FERITO;
+    // Bordi rossi proporzionali alla vita persa (max 50%), centro invariato
     const f = v / SETTINGS.PLAYER.VITA_MAX;
-    this._elFerito.style.opacity = f < soglia ? Math.min(1, 0.35 + 0.65 * (soglia - f) / soglia) : 0;
+    const a = (0.5 * (1 - f)).toFixed(3);
+    if (a !== this._aFerito) {
+      this._aFerito = a;
+      this._elFerito.style.background =
+        `radial-gradient(ellipse at center, rgba(160,0,0,0) 45%, rgba(160,0,0,${a}) 100%)`;
+    }
+
+    // Flash rosso al colpo subito
+    if (player.ultimoColpo && player.ultimoColpo !== this._ultimoColpo) {
+      this._ultimoColpo = player.ultimoColpo;
+      this._elFlash.style.transition = 'none';
+      this._elFlash.style.opacity = 1;
+      void this._elFlash.offsetWidth; // forza il reflow per riavviare la transizione
+      this._elFlash.style.transition = 'opacity .35s ease-out';
+      this._elFlash.style.opacity = 0;
+    }
 
     // Ultima azione
     const az = player.ultimaAzione || '';

@@ -36,6 +36,7 @@ export class SandboxSystem {
     if (inp.premuto('KeyE')) this._raccogli();
     if (inp.premuto('KeyF')) this._usa();
     if (inp.premuto('KeyQ')) this._lancia(bersagli);
+    if (inp.premuto('KeyH')) p.loop?.lasciaHoken(p);   // loop hoken (null fuori dal vs AI)
 
     const drop = this.dropVicino();
     p.suggerimentoRaccolta = drop ? `E — raccogli ${drop.tipo}` : '';
@@ -49,7 +50,7 @@ export class SandboxSystem {
       p.dropManager.raccogli(drop);
       p.notifica(`+1 ${drop.tipo}`);
       console.log(`${LOG} Raccolto: ${drop.tipo} — inv: ${this.inventario}`);
-    } else {
+    } else if (!p.loop?.raccogli(p)) {   // hoken vicini (loop), altrimenti azione del ruolo
       p._raccogliExtra();
     }
   }

@@ -10,7 +10,10 @@ export const SETTINGS = {
     NUM_CESPUGLI: 850,
     LARGHEZZA_SENTIERO: 4.6,  // larghezza sentieri liberi da alberi
     SPESSORE_BORDO: 3,        // distanza dal bordo della fila di alberi invalicabili
-    SEED: 42,
+    SEED: 42,                 // usato solo se SEED_CASUALE è false
+    SEED_CASUALE: true,       // mappa procedurale: nuovo seed a ogni partita
+    SOTTOBOSCO: { CIUFFI: 9000, FOGLIE: 7000, MUSCHIO: 1200 }, // fogliame sul pavimento
+    STELLE: { NUM: 900, RAGGIO: 150 },                         // cielo notturno
     COLORE_TERRENO: 0x101b0b,
     COLORE_CIELO: 0x03070a,   // notte scura, solo la luna illumina
     ALTEZZA_COLLINA_MAX: 3.5, // max y delle collinette (solo visivo)
@@ -159,10 +162,30 @@ export const SETTINGS = {
     DISTANZA_MIN_TRAPPOLE: 5,
     WAYPOINT_TIMEOUT:      15,
   },
+  // ---- Loop di gioco: hoken / haken (vedi docs/LOOP.md; valori [T] da tarare) ----
+  LOOP: {
+    CHIAVE_STORAGE: 'hh-loop',
+    STASH_INIZIALE: 3,          // hoken di un nuovo salvataggio
+    PORTA_MAX: 5,               // massimo di hoken portabili in partita
+    SOGLIE_FASCIA: [1, 3],      // fasce di taglia: 0 | 1-2 | 3+
+    BONUS_FASCIA: 0.25,         // vincita extra per fascia di chi vince
+    DURATA_MIN_DROP: 60,        // s: sotto questa durata la morte non lascia il drop minimo
+    TEMPO_LOOT: 120,            // s per cercare/raccogliere dopo l'uccisione
+    PEDAGGIO: 1,                // hoken bruciato all'uscita dell'Eremita (se ha raccolto hoken)
+    PENALE_TIMEOUT: 1,          // hoken bruciati dall'Hunter a timer scaduto
+    CONVERSIONE: 15,            // haken per hoken (a tasso pieno)
+    CONVERSIONE_ECCESSO: 5,     // haken per hoken oltre il tetto giornaliero
+    TETTO_GIORNO: 20,           // hoken convertibili al giorno a tasso pieno
+    NON_TROVATI: { SVANISCE: 0.90, PROPRIETARIO: 0.05 }, // il resto va all'avversario
+    RAGGIO_RACCOLTA: 2.4,
+    // Solo per provare la slice: l'IA porta e rilascia hoken (nel design finale non lo fa)
+    IA_RILASCIA: true,
+    IA_TAGLIA: 2,
+  },
   // ---- Impostazioni utente (persistite in localStorage) --------
   IMPOSTAZIONI: {
     CHIAVE_STORAGE: 'hh-impostazioni',
-    DEFAULT: { audioDisattivo: false, volume: 1, giorno: false }, // volume 0..1 (× AUDIO.VOLUME_MASTER)
+    DEFAULT: { audioDisattivo: false, volume: 0.5, giorno: false }, // volume 0..1 (× AUDIO.VOLUME_MASTER)
   },
   // ---- Audio (sintesi procedurale Web Audio, nessun file) -----
   AUDIO: {

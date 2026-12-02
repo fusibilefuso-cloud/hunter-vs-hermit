@@ -75,6 +75,28 @@ export class PauseMenu {
       <button class="pm-btn" data-az="esci">⟵ Torna alla selezione</button>`);
   }
 
+  // Esito di una partita con il loop hoken: titolo, sottotitolo e righe di resoconto
+  mostraRisultato({ titolo, sub, righe }) {
+    this.nascondi();
+    this._crea(`
+      <div class="pm-titolo">${titolo}</div>
+      <div class="pm-sub">${sub}</div>
+      <div style="margin-bottom:32px;font-size:.8rem;line-height:1.9;letter-spacing:.06em;text-align:center">${righe.join('<br>')}</div>
+      <button class="pm-btn" data-az="esci">⟵ Torna alla selezione</button>`);
+  }
+
+  // Scelta dell'Eremita dopo il bottino: resta nella lobby o esci (con pedaggio). cb('continua'|'esci')
+  mostraScelta({ pila, tassa }, cb) {
+    this.nascondi();
+    this._cbScelta = cb;
+    this._crea(`
+      <div class="pm-titolo">HERMIT VINCE</div>
+      <div class="pm-sub">Hai ${pila} hoken in mano</div>
+      <button class="pm-btn" data-az="continua">▶ Continua (nuovo Hunter)</button>
+      <button class="pm-btn pm-esci" data-az="lascia">⟵ Esci dalla lobby${tassa ? ` (pedaggio −${tassa})` : ''}</button>`);
+    this.el.querySelector('[data-az="continua"]').focus();
+  }
+
   nascondi() {
     this.el?.remove();
     this.el = null;
@@ -113,6 +135,7 @@ export class PauseMenu {
       case 'chiedi':   conferma?.classList.add('vis'); break;
       case 'annulla':  conferma?.classList.remove('vis'); break;
       case 'esci':     this.nascondi(); this.onEsci(); break;
+      case 'continua': case 'lascia': { const cb = this._cbScelta; this._cbScelta = null; this.nascondi(); cb?.(az === 'continua' ? 'continua' : 'esci'); break; }
     }
   }
 }

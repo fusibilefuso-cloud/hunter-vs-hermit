@@ -14,6 +14,7 @@ import { Sentieri } from './Sentieri.js';
 import { piantaAlberi } from './Foresta.js';
 import { Pozzanghere } from './Pozzanghere.js';
 import { Atmosfera } from './Atmosfera.js';
+import { Sottobosco } from './Sottobosco.js';
 import { Impostazioni } from '../systems/Impostazioni.js';
 
 const { MAPPA } = SETTINGS;
@@ -27,17 +28,23 @@ export class Map {
     this._rocce   = [];
     this._pioggia = null;
 
+    // Seed: casuale a ogni partita (mappa procedurale) oppure fisso
+    this.seed = MAPPA.SEED_CASUALE ? (Math.random() * 4294967296) >>> 0 : MAPPA.SEED;
+    this._seed = this.seed;
+    console.log(`${SETTINGS.DEBUG.LOG_PREFIX} Seed mappa: ${this.seed}`);
+
     // Heightmap: array 2D di altezze per campionare l'altezza a qualsiasi (x,z)
     this._hRes  = 128;   // risoluzione griglia heightmap
     this._hmapH = this._generaHeightmap(this._hRes);
 
     // Rete di sentieri (prima di terreno e alberi)
-    this.sentieri = new Sentieri(this._rng(MAPPA.SEED + 5));
+    this.sentieri = new Sentieri(this._rng(this._seed + 5));
 
     this._creaTerreno();
     this._creaVegetazione();
     this._creaRocce();
-    this.pozzanghere = new Pozzanghere(this, this._rng(MAPPA.SEED + 31));
+    this.pozzanghere = new Pozzanghere(this, this._rng(this._seed + 31));
+    this.sottobosco = new Sottobosco(scena, this, this._rng(this._seed + 55));
     this.atmosfera = new Atmosfera(scena, Impostazioni.giorno); // luci + fog (notte/giorno)
     this._creaPioggia();
     this._creaConfini();
@@ -55,14 +62,18 @@ export class Map {
   _generaHeightmap(N) {
     const h    = new Float32Array(N * N);
     const max  = MAPPA.ALTEZZA_COLLINA_MAX;
-    // Onde a frequenze diverse → colline organiche
+    // Onde a frequenze diverse → colline organiche (frequenze e fasi dipendono dal seed)
+    const r = this._rng(this._seed + 1);
     const onde = [
-      { fx: 0.018, fz: 0.022, amp: 1.0,  ph: 0.3  },
-      { fx: 0.040, fz: 0.035, amp: 0.45, ph: 1.1  },
-      { fx: 0.070, fz: 0.080, amp: 0.20, ph: 2.3  },
-      { fx: 0.012, fz: 0.009, amp: 0.60, ph: 0.7  },
-      { fx: 0.055, fz: 0.062, amp: 0.15, ph: 3.5  },
-    ];
+      { fx: 0.018, fz: 0.022, amp: 1.0  },
+      { fx: 0.040, fz: 0.035, amp: 0.45 },
+      { fx: 0.070, fz: 0.080, amp: 0.20 },
+      { fx: 0.012, fz: 0.009, amp: 0.60 },
+      { fx: 0.055, fz: 0.062, amp: 0.15 },
+    ].map(o => ({
+      fx: o.fx * (0.75 + r() * 0.5), fz: o.fz * (0.75 + r() * 0.5),
+      amp: o.amp, ph: r() * Math.PI * 2,
+    }));
     const L = MAPPA.LARGHEZZA;
     for (let iz = 0; iz < N; iz++) {
       for (let ix = 0; ix < N; ix++) {
@@ -148,7 +159,7 @@ export class Map {
   // ---- Vegetazione --------------------------------------------
 
   _creaVegetazione() {
-    const rng = this._rng(MAPPA.SEED);
+    const rng = this._rng(this._seed);
 
     // Alberi: bordo invalicabile, foresta fitta, sentieri liberi
     piantaAlberi(this, rng);
@@ -176,7 +187,7 @@ export class Map {
   // ---- Rocce decorative --------------------------------------
 
   _creaRocce() {
-    const rng      = this._rng(MAPPA.SEED + 999);
+    const rng      = this._rng(this._seed + 999);
     const NUM_ROCCE = 60;
     const matRoccia = new THREE.MeshStandardMaterial({
       color: 0x4a4a44, roughness: 0.95, metalness: 0.05,
@@ -212,7 +223,7 @@ export class Map {
     const { GOCCE: N, AREA, ALTEZZA: H } = MAPPA.PIOGGIA; // box attorno alla camera che si muove con lei
 
     const pos = new Float32Array(N * 3);
-    const rng = this._rng(MAPPA.SEED + 77);
+    const rng = this._rng(this._seed + 77);
     for (let i = 0; i < N; i++) {
       pos[i * 3    ] = (rng() - 0.5) * AREA;
       pos[i * 3 + 1] = rng() * H;
@@ -269,6 +280,9 @@ export class Map {
       a.gruppo.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
       this.alberi.splice(i, 1);
     }
+
+    // Stelle: seguono la camera (sembrano infinitamente lontane)
+    if (cameraPosizione) this.atmosfera.aggiornaStelle(cameraPosizione);
 
     // Pioggia: fai cadere le gocce e segui la camera
     if (this._pioggia && cameraPosizione) {

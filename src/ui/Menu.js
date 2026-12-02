@@ -12,6 +12,7 @@
 // ============================================================
 
 import { creaPannello } from './SettingsPanel.js';
+import { montaBarraHoken } from './ConversioneHoken.js';
 
 export class Menu {
   mostra() {
@@ -189,6 +190,7 @@ export class Menu {
       <div id="m-tasti">WASD movimento · Mouse mira · Click / Spazio azione · E piazza-raccogli · F alterna arma/trappola · ESC pausa</div>
     `;
     document.body.appendChild(el);
+    montaBarraHoken(el); // in alto a sinistra: "Converti hoken" + contatori
 
     // Impostazioni: pannello a tutto schermo sopra il menu
     el.querySelector('#m-impostazioni').addEventListener('click', () => {

@@ -29,6 +29,7 @@ export class Player {
     this.passi = null;         // suono dei passi (solo giocatore locale, vedi impostaAudio)
     this.combattimento = null; // impostato da game.js (impostaCombattimento)
     this.dropManager   = null;
+    this.loop          = null; // LoopPartita (hoken), impostato da game.js nel vs AI
     this.suggerimentoRaccolta = '';
     this.ultimaAzione  = '';
     this.sandbox = new SandboxSystem(this); // inventario, raccolta, lancio, uso
@@ -169,12 +170,16 @@ export class Player {
     this.vita = Math.max(0, this.vita - q);
     console.log(`${SETTINGS.DEBUG.LOG_PREFIX} Vita: ${this.vita}`);
     this._minimap?.emetti(this.camera.position, 'danno');
+    this.ultimoColpo = performance.now(); // l'HUD ne ricava il flash rosso
+    this._charBody?.tickRosso();          // tick rosso sul corpo (solo IA)
     if (this.vita <= 0) { this.vivo = false; this._onMorte(); return true; }
     return false;
   }
 
   _onMorte() {
     console.log(`${SETTINGS.DEBUG.LOG_PREFIX} Giocatore eliminato`);
+    this._charBody?.distruggi(); // l'IA morta sparisce (resta solo il bottino)
+    this._charBody = null;
   }
 
   // Letti dall'HUD
