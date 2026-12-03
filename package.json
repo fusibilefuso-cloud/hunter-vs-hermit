@@ -17,6 +17,6 @@
   "private": true,
   "devDependencies": {
     "serve": "14.2.8",
-    "three": "0.165.0"
+    "three": "0.187.0"
   }
 }
