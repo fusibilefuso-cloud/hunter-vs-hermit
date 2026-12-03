@@ -57,6 +57,12 @@ export class Atmosfera {
     this.scena.add(this.stelle);
   }
 
+  /** Vista di falco: 0 = nebbia normale, 1 = nebbia ridotta a FOG_MOLT (solo di notte) */
+  impostaVisione(f) {
+    const molt = SETTINGS.POTENZIAMENTI.VISTA_FALCO.FOG_MOLT;
+    this._fogNotte.density = MAPPA.LUNA.FOG * (1 - f * (1 - molt));
+  }
+
   aggiornaStelle(cam) { this.stelle.position.set(cam.x, 0, cam.z); }
 
   /** Passa a giorno (true) o notte (false); utilizzabile anche a partita in corso. */

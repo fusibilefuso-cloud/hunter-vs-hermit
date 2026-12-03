@@ -17,9 +17,10 @@ import { WeaponView }       from './weapons/WeaponView.js';
 import { InventorySystem }  from '../systems/InventorySystem.js';
 import { aggiornaArco }     from './HunterArco.js';
 import { aggiornaAccetta, parata } from './HunterAccetta.js';
+import { aggiornaFalco, testoFalco } from './HunterFalco.js';
+import { avviaAffilatura, aggiornaAffilatura, progressoAffilatura } from './HunterAffilatura.js';
 
 const { ARCO, ACCETTA } = SETTINGS.HUNTER;
-const { AFFILATURA_PIETRA } = SETTINGS.SANDBOX;
 const LOG = SETTINGS.DEBUG.LOG_PREFIX;
 
 export class Hunter extends Player {
@@ -35,6 +36,7 @@ export class Hunter extends Player {
     this._caricaAccetta = 0;      // accetta: carica del fendente (0..1)
     this.accettaInMano = true;    // false mentre è stata lanciata
     this.parando      = false;
+    this.falco        = 0;        // Vista di falco: intensità 0..1 (letta da game.js per la nebbia)
 
     if (tipoArma === 'arco') {
       this.frecce    = ARCO.FRECCE_MAX;
@@ -73,10 +75,7 @@ export class Hunter extends Player {
   // F: affila l'accetta o crea una freccia; false → distrazione
   _usaOggetto(tipo, inv) {
     if (tipo === 'pietra' && this.tipoArma === 'accetta') {
-      if (this.affilatura >= ACCETTA.AFFILATURA_MAX) { this.ultimaAzione = 'Accetta già affilata'; return true; }
-      inv.rimuovi('pietra');
-      this.affilatura = Math.min(ACCETTA.AFFILATURA_MAX, this.affilatura + AFFILATURA_PIETRA);
-      this.ultimaAzione = `Accetta affilata! (+${AFFILATURA_PIETRA}%)`;
+      avviaAffilatura(this);   // si completa tenendo F (vedi HunterAffilatura.js)
       return true;
     }
     if ((tipo === 'pietra' || tipo === 'foglia') && this.tipoArma === 'arco') {
@@ -92,11 +91,16 @@ export class Hunter extends Player {
     return false;
   }
 
+  // Nome della freccia selezionata (l'incendiaria diventa Giovanna d'Arco con il potenziamento)
+  get nomeFreccia() {
+    return this.tipoFreccia === 'fuoco' && this.ha('giovanna') ? "Giovanna d'Arco" : ARCO.TIPI[this.tipoFreccia].nome;
+  }
+
   get accettaRotta() { return this.tipoArma === 'accetta' && this.affilatura <= 0; }
 
   get statoArma() {
     if (this.tipoArma === 'arco')
-      return { nome: `ARCO · ${ARCO.TIPI[this.tipoFreccia].nome}`,
+      return { nome: `ARCO · ${this.nomeFreccia}`,
                testo: `${this.frecce} <span>/ ${this.frecceMax}</span>`,
                frazione: this.frecce / this.frecceMax, carica: this._carica };
     const f = this.affilatura / ACCETTA.AFFILATURA_MAX;
@@ -112,15 +116,18 @@ export class Hunter extends Player {
     if (this._cooldown > 0) this._cooldown -= delta;
 
     this._aggiornaSuggerimento();
-    if (this.tipoArma === 'arco') aggiornaArco(this, delta);
+    if (this.tipoArma === 'arco') { aggiornaArco(this, delta); aggiornaFalco(this, delta); }
+    else if (aggiornaAffilatura(this, delta)) { this.parando = false; this._caricaAccetta = 0; } // affilando: niente attacco
     else                           aggiornaAccetta(this, bersagli, delta);
     this._aggiornaVistaArma(delta);
   }
 
   _aggiornaSuggerimento() {
+    const aff = progressoAffilatura(this);
+    if (aff != null) { this.suggerimento = `Affilo… ${Math.floor(aff * 100)}% (tieni F)`; return; }
     if (this.suggerimentoRaccolta) { this.suggerimento = this.suggerimentoRaccolta; return; }
     if (this.tipoArma === 'arco') {
-      this.suggerimento = this.combattimento.frecciaVicina(this.camera.position) ? 'E — raccogli freccia' : '';
+      this.suggerimento = this.combattimento.frecciaVicina(this.camera.position) ? 'E — raccogli freccia' : testoFalco(this);
     } else if (!this.accettaInMano) {
       this.suggerimento = this.combattimento.frecciaVicina(this.camera.position, 'accetta')
         ? 'E — recupera accetta' : 'Accetta lanciata: vai a recuperarla';

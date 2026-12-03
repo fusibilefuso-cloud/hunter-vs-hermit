@@ -22,6 +22,10 @@ export class CollisionSystem {
   // Pozzanghera sotto (x,z)? (rallenta e fa rumore se si corre)
   inPozzanghera(x, z) { return this._mappa?.inPozzanghera(x, z) ?? false; }
 
+  // Zone occulte (grano/nebbia/ombra) su (x,z)
+  zoneIn(x, z) { return this._mappa?.zoneIn?.(x, z) ?? { grano: false, nebbia: false, ombra: false }; }
+  granoVicino(x, z, entro, escluse) { return this._mappa?.zone?.granoVicino(x, z, entro, escluse) ?? null; }
+
   altezzaTerreno(x, z) { return this._mappa ? this._mappa.altezzaIn(x, z) : 0; }
 
   // Registra i tronchi degli alberi come ostacoli circolari

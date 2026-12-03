@@ -8,6 +8,8 @@
 // ============================================================
 
 import { SETTINGS } from '../settings.js';
+import { eCreata } from './creazionista/Ricette.js';
+import { aggiornaCreata } from './creazionista/EffettiCreati.js';
 
 const H = SETTINGS.HERMIT;
 
@@ -45,6 +47,7 @@ export function verificaTrigger(sys, hunter, dt) {
     const t = sys.trappole[i];
     if (!t.attiva) continue;
     t.aggiornaPostura();
+    if (eCreata(t.tipo)) { messaggio = aggiornaCreata(sys, i, hunter, dt) || messaggio; continue; }   // Creazionista
 
     // Miccia della reazione a catena
     if (t.miccia != null) {
@@ -60,7 +63,8 @@ export function verificaTrigger(sys, hunter, dt) {
   return messaggio;
 }
 
-function detona(sys, i, hunter, daCatena) {
+export function detona(sys, i, hunter, daCatena) {
+  if (eCreata(sys.trappole[i].tipo)) { sys._rimuoviTrappola(i); return ''; }   // il fuoco distrugge le trappole create
   const t = sys.trappole[i];
   const p = parametri(t);
   const c = centro(t);
@@ -86,7 +90,7 @@ function detona(sys, i, hunter, daCatena) {
   // Reazione a catena sulle trappole esplosive vicine
   if (t.tipo !== 'tagliola') {
     for (const altra of sys.trappole) {
-      if (altra === t || !altra.attiva || altra.miccia != null || altra.tipo === 'tagliola') continue;
+      if (altra === t || !altra.attiva || altra.miccia != null || altra.tipo === 'tagliola' || eCreata(altra.tipo)) continue;
       if (dist2(altra.posizione, t.posizione) <= H.CATENA.RAGGIO ** 2) altra.miccia = H.CATENA.RITARDO;
     }
   }

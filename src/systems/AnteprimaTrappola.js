@@ -9,6 +9,8 @@
 
 import { SETTINGS } from '../settings.js';
 import { creaMeshMina, creaMeshBomba, creaMeshTagliola } from './TrapMeshes.js';
+import { eCreata } from './creazionista/Ricette.js';
+import { creaMeshCreata } from './creazionista/MeshCreate.js';
 
 const H  = SETTINGS.HERMIT;
 const LT = H.LAYER_TRAPPOLE;
@@ -26,7 +28,8 @@ export class AnteprimaTrappola {
 
   _crea(tipo) {
     if (!this._mesh[tipo]) {
-      const m = tipo === 'tagliola' ? creaMeshTagliola()
+      const m = eCreata(tipo) ? creaMeshCreata(tipo)
+        : tipo === 'tagliola' ? creaMeshTagliola()
         : tipo === 'bomba_albero' ? creaMeshBomba(0)
         : creaMeshMina();
       m.traverse(o => { o.layers.set(LT); if (o.isMesh) o.material = this._mat; });

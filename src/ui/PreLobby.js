@@ -10,6 +10,8 @@
 import { SETTINGS } from '../settings.js';
 import { Salvataggio } from '../systems/loop/Salvataggio.js';
 import { fascia } from '../systems/loop/RegoleLoop.js';
+import { ramoDi } from '../systems/potenziamenti/Catalogo.js';
+import { STILE_POT, htmlPotenziamenti, compraDaClick, rimuoviDaClick } from './PannelloPotenziamenti.js';
 
 const L = SETTINGS.LOOP;
 
@@ -32,12 +34,17 @@ const STILE = `
     #pl button:disabled { opacity:.3; cursor:default; }
     #pl .pl-step button { padding:4px 12px; font-size:1rem; }
     #pl #pl-entra { padding:13px 44px; font-size:.82rem; border-color:rgba(255,210,74,.6); color:#ffe9a8; }
+    #pl .pl-hard { border-color:rgba(220,90,80,.5); color:#e8a49c; }
     #pl .pl-azioni { display:flex; gap:14px; margin-top:6px; }
+    #pl { overflow-y:auto; justify-content:flex-start; padding:24px 0; }
+    ${STILE_POT}
   </style>`;
 
 export class PreLobby {
-  constructor(ruolo) {
+  constructor(ruolo, opzione) {
     this.ruolo = ruolo;
+    this.ramo = ramoDi(ruolo, opzione);   // ramo dei potenziamenti (arco/accetta/eremita)
+    this.msgPot = '';
     this.porta = 0;      // hoken da portare in partita (selezione)
   }
 
@@ -71,13 +78,24 @@ export class PreLobby {
         <div class="pl-nota">Fascia ${f}${bonus ? ` — chi vince guadagna +${bonus}% sulla vincita` : ' — nessun bonus, nessun rischio'}.<br>
         Se muori li perdi: li prende l'avversario. Max ${L.PORTA_MAX}.</div>
       </div>
+      <div class="pl-box">${htmlPotenziamenti(this.ramo, this.msgPot)}</div>
       <div class="pl-azioni">
         <button data-az="indietro">← Indietro</button>
+        <button data-az="hard-reset" class="pl-hard">Hard reset</button>
         <button id="pl-entra" data-az="entra">Entra →</button>
       </div>`;
   }
 
   _click(az) {
+    if (az?.startsWith('rimuovi:')) { this.msgPot = rimuoviDaClick(this.ramo, az); return this._disegna(); }
+    if (az?.startsWith('pot:')) { this.msgPot = compraDaClick(this.ramo, az); return this._disegna(); }
+    if (az === 'hard-reset') {
+      if (!confirm(`HARD RESET: azzera hoken, haken e potenziamenti e ricomincia con ${L.STASH_HARD_RESET} hoken. Continuare?`)) return;
+      Salvataggio.hardReset();
+      this.msgPot = 'Reset completato';
+      this.porta = Math.min(Salvataggio.hoken, 2);
+      return this._disegna();
+    }
     switch (az) {
       case 'porta-': this.porta--; break;
       case 'porta+': this.porta++; break;

@@ -57,6 +57,12 @@ prova('hoken non trovati: circa 90/5/5', () => {
 });
 
 // ---- Salvataggio -----------------------------------------------
+prova('hard reset: tutto alla base con 2 hoken', () => {
+  Salvataggio.reset(false); Salvataggio.d.haken = 5; Salvataggio.compraPotenziamento('arco', 'affilatura');
+  Salvataggio.hardReset();
+  assert.equal(Salvataggio.hoken, SETTINGS.LOOP.STASH_HARD_RESET); assert.equal(Salvataggio.hoken, 2);
+  assert.equal(Salvataggio.haken, 0); assert.deepEqual(Salvataggio.potenziamenti('arco'), []);
+});
 prova('stash: preleva, converti, rientro', () => {
   Salvataggio.reset(false);
   assert.equal(Salvataggio.hoken, SETTINGS.LOOP.STASH_INIZIALE);

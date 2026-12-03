@@ -6,8 +6,9 @@ import { SETTINGS }      from '../settings.js';
 import { SandboxSystem } from '../systems/SandboxSystem.js';
 import { Energia }       from './Energia.js';
 import { aggiornaVerticale } from './PlayerFisica.js';
-import { immobilizza, brucia, aggiornaStati } from './StatiPlayer.js';
+import { immobilizza, brucia, rallenta, accieca, aggiornaStati } from './StatiPlayer.js';
 import { Passi }         from '../systems/audio/Passi.js';
+import { PlayerMovimento } from './PlayerMovimento.js';
 
 const { PLAYER } = SETTINGS;
 const _PI_2 = Math.PI / 2;
@@ -26,6 +27,10 @@ export class Player {
     this._ustione  = 0;   // s di ustione residua
     this.staCorrendo = false;
     this.accovacciato = false;
+    this.mimetizzato = false;     // Mimetista: travestito da sagoma (vedi HermitMimetista)
+    this.moltMovimento = 1;       // moltiplicatore velocità (es. Vista di falco)
+    this.corsaBloccata = false;   // true = non si può correre
+    this.potenziamenti = new Set(); // id acquistati con gli hoken (vedi systems/potenziamenti)
     this.passi = null;         // suono dei passi (solo giocatore locale, vedi impostaAudio)
     this.combattimento = null; // impostato da game.js (impostaCombattimento)
     this.dropManager   = null;
@@ -89,7 +94,7 @@ export class Player {
     const { x, z } = this.input.leggiDirezione();
     const muove = x !== 0 || z !== 0;
 
-    this.staCorrendo = this._energia.aggiorna(delta, this.input.inCorsa && muove && !this.accovacciato);
+    this.staCorrendo = this._energia.aggiorna(delta, this.input.inCorsa && muove && !this.accovacciato && !this.corsaBloccata);
   }
 
   // Quota del terreno sotto (x,z); 0 se non c'è mappa (allenamento)
@@ -100,61 +105,24 @@ export class Player {
   // Gravità, salto (Spazio), altezza occhi e aderenza al terreno (vedi PlayerFisica.js)
   _aggiornaVerticale(delta) { aggiornaVerticale(this, delta); }
 
-  _aggiornaRotazione() {
-    const { dx, dy } = this.input.leggiMouseDelta();
-    this._yaw   -= dx * PLAYER.SENSIBILITA_MOUSE;
-    this._pitch -= dy * PLAYER.SENSIBILITA_MOUSE;
-    this._pitch  = Math.max(-_PI_2 + 0.01, Math.min(_PI_2 - 0.01, this._pitch));
-    this.camera.rotation.order = 'YXZ';
-    this.camera.rotation.y = this._yaw;
-    this.camera.rotation.x = this._pitch;
-  }
-
-  _aggiornaMovimento(delta) {
-    const { x, z } = this.input.leggiDirezione();
-    if ((x === 0 && z === 0) || this._immobile > 0) return;
-
-    const vel = this.staCorrendo ? PLAYER.VELOCITA_CORSA
-      : this.accovacciato ? PLAYER.VELOCITA_ACCOVACCIATO : PLAYER.VELOCITA;
-    // Pozzanghera: rallenta; correndo fa rumore (onda sonar sulla minimappa)
-    const pozza = this.collisioni?.inPozzanghera(this.camera.position.x, this.camera.position.z);
-    this._rumorePozza = Math.max(0, (this._rumorePozza ?? 0) - delta);
-    if (pozza && this.staCorrendo && this._rumorePozza <= 0) {
-      this._rumorePozza = SETTINGS.MAPPA.POZZANGHERE.RUMORE_INTERVALLO;
-      this._minimap?.emetti(this.camera.position, 'pozzanghera');
-    }
-    this.camera.getWorldDirection(this._dir);
-    this._dir.y = 0;
-    this._dir.normalize();
-    this._lat.crossVectors(this._dir, new THREE.Vector3(0, 1, 0));
-
-    this._mov.set(0, 0, 0)
-      .addScaledVector(this._dir, -z)
-      .addScaledVector(this._lat,  x)
-      .normalize()
-      .multiplyScalar(vel * delta * (pozza ? SETTINGS.MAPPA.POZZANGHERE.FATTORE_VELOCITA : 1));
-
-    if (this.collisioni) {
-      this.collisioni.muovi(this.camera.position, this._mov, PLAYER.RAGGIO_COLLISIONE);
-    } else {
-      this.camera.position.add(this._mov);
-    }
-    this._sincronizzaCorpo();
-  }
-
-  _sincronizzaCorpo() {
-    this.corpo.position.x = this.camera.position.x;
-    this.corpo.position.z = this.camera.position.z;
-  }
 
   impostaCombattimento(c) { this.combattimento = c; c?.registra?.(this); }
   immobilizza(s) { immobilizza(this, s); }
   brucia(s)      { brucia(this, s); }
+  rallenta(s, m) { rallenta(this, s, m); }
+  accieca(s)     { accieca(this, s); }
   // Hook: i ruoli possono ridurre il danno (es. parata dell'Hunter)
   _modificaDanno(q, fonte) { return q; }
   impostaDropManager(d)   { this.dropManager = d; }
   notifica(testo)         { this.ultimaAzione = testo; }
   get inventario()        { return this.sandbox.inventario; }
+
+  // Potenziamenti: i ruoli reagiscono in impostaPotenziamenti (es. Hermit: slot trappole)
+  impostaPotenziamenti(ids) { this.potenziamenti = new Set(ids); }
+  ha(id)                  { return this.potenziamenti.has(id); }
+  // Accovacciato nel grano alto: nascosto e muto (velocità invariata)
+  get nelGrano() { const p = this.camera.position; return this.accovacciato && !!this.collisioni?.zoneIn(p.x, p.z).grano; }
+  get silenzioso()        { return this.mimetizzato || (this.accovacciato && this.ha('passoSilenzioso')); } // Passo silenzioso
 
   // Hook per i ruoli: E senza drop vicino / F su oggetto selezionato
   _raccogliExtra() {}
@@ -195,3 +163,6 @@ export class Player {
     this.scena.remove(this.corpo);
   }
 }
+
+// Metodi spostati in PlayerMovimento.js (file sotto 200 righe)
+Object.defineProperties(Player.prototype, Object.getOwnPropertyDescriptors(PlayerMovimento));

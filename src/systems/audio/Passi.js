@@ -97,6 +97,7 @@ export class Passi {
 
   /** @param {string} stile CAMMINATA|CORSA|ACCOVACCIATO · @param {number} forza moltiplicatore volume · @param {number} tono moltiplicatore frequenze */
   _passo(stile, forza, tono = 1) {
+    if (this.pl.silenzioso || this.pl.nelGrano) return;   // potenziamento Passo silenzioso: nessun rumore
     this._destro = !this._destro;
     const piano = stile === 'ACCOVACCIATO';
     const k = casuale(0.88, 1.12) * tono * (piano ? 0.8 : 1);               // variazione di timbro

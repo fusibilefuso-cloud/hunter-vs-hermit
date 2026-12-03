@@ -31,7 +31,7 @@ export class Arrow {
     scena.add(this.mesh);
 
     const vel = this.isAccetta
-      ? ACCETTA.LANCIO.VELOCITA
+      ? ACCETTA.LANCIO.VELOCITA * (ACCETTA.LANCIO.VEL_MIN + (1 - ACCETTA.LANCIO.VEL_MIN) * this.potenza)
       : ARCO.VELOCITA * (ARCO.VELOCITA_MIN + (1 - ARCO.VELOCITA_MIN) * this.potenza);
     this.gravita   = this.isAccetta ? ACCETTA.LANCIO.GRAVITA : ARCO.GRAVITA;
     this.scena     = scena;

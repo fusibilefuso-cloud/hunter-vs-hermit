@@ -36,7 +36,7 @@ export class SandboxSystem {
     if (inp.premuto('KeyE')) this._raccogli();
     if (inp.premuto('KeyF')) this._usa();
     if (inp.premuto('KeyQ')) this._lancia(bersagli);
-    if (inp.premuto('KeyH')) p.loop?.lasciaHoken(p);   // loop hoken (null fuori dal vs AI)
+    if (inp.premuto('KeyH')) { if (p.loop) p.loop.lasciaHoken(p); else p.alternaHokenProva?.(); }   // loop hoken (null fuori dal vs AI)
 
     const drop = this.dropVicino();
     p.suggerimentoRaccolta = drop ? `E — raccogli ${drop.tipo}` : '';

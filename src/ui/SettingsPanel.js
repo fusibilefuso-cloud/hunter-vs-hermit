@@ -52,10 +52,15 @@ export function creaPannello({ onChiudi }) {
       <span><div class="im-nome">Modalità giorno</div><div class="im-desc">Niente nebbia, cielo e luce chiari</div></span>
       <input type="checkbox" data-k="giorno">
     </label>
+    <label class="im-riga">
+      <span><div class="im-nome">Neve</div><div class="im-desc">Fiocchi che cadono attorno a te</div></span>
+      <input type="checkbox" data-k="neve">
+    </label>
     <button class="im-indietro">← Indietro</button>`;
 
   const cbMuto   = el.querySelector('[data-k="audioDisattivo"]');
   const cbGiorno = el.querySelector('[data-k="giorno"]');
+  const cbNeve   = el.querySelector('[data-k="neve"]');
   const slider   = el.querySelector('[data-k="volume"]');
   const rigaVol  = el.querySelector('[data-riga="volume"]');
   const valore   = el.querySelector('.im-valore');
@@ -63,6 +68,7 @@ export function creaPannello({ onChiudi }) {
   const mostra = () => {
     cbMuto.checked = Impostazioni.audioDisattivo;
     cbGiorno.checked = Impostazioni.giorno;
+    cbNeve.checked = Impostazioni.neve;
     slider.value = Math.round(Impostazioni.volume * 100);
     valore.textContent = `${slider.value}%`;
     rigaVol.classList.toggle('im-spento', Impostazioni.audioDisattivo);
@@ -71,6 +77,7 @@ export function creaPannello({ onChiudi }) {
 
   cbMuto.addEventListener('change', () => { Impostazioni.imposta('audioDisattivo', cbMuto.checked); mostra(); });
   cbGiorno.addEventListener('change', () => Impostazioni.imposta('giorno', cbGiorno.checked));
+  cbNeve.addEventListener('change', () => Impostazioni.imposta('neve', cbNeve.checked));
   slider.addEventListener('input', () => { Impostazioni.imposta('volume', slider.value / 100); mostra(); });
   slider.addEventListener('change', () => Impostazioni.anteprimaVolume()); // suono di prova al rilascio
 

@@ -64,6 +64,8 @@ export class InputSystem {
       case 'KeyF': this.tasti.f = true; break;
       case 'KeyM': this.tasti.m = true; break;
       case 'KeyV': this.tasti.v = true; break;
+      case 'KeyT': this.tasti.t = true; break;
+      case 'KeyB': this.tasti.b = true; break;
       case 'KeyC': this.tasti.c = true; break;
       case 'KeyX': this.tasti.x = true; break;
       case 'KeyG': this.tasti.g = true; break;
@@ -89,6 +91,8 @@ export class InputSystem {
       case 'KeyF': this.tasti.f = false; break;
       case 'KeyM': this.tasti.m = false; break;
       case 'KeyV': this.tasti.v = false; break;
+      case 'KeyT': this.tasti.t = false; break;
+      case 'KeyB': this.tasti.b = false; break;
       case 'KeyC': this.tasti.c = false; break;
       case 'KeyX': this.tasti.x = false; break;
       case 'KeyG': this.tasti.g = false; break;

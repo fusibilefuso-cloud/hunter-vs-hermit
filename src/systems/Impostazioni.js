@@ -1,6 +1,6 @@
 // ============================================================
 // Impostazioni.js — Impostazioni utente (singleton, salvate in localStorage)
-// Chiavi: audioDisattivo (bool) · volume (0..1) · giorno (bool)
+// Chiavi: audioDisattivo (bool) · volume (0..1) · giorno (bool) · neve (bool)
 // Chi vuole reagire ai cambi si registra con suCambio(fn(chiave, valore)).
 // ============================================================
 
@@ -29,6 +29,7 @@ class StoreImpostazioni {
   get audioDisattivo() { return this.valori.audioDisattivo; }
   get volume()         { return this.valori.volume; }
   get giorno()         { return this.valori.giorno; }
+  get neve()           { return this.valori.neve; }
 
   imposta(chiave, valore) {
     if (!(chiave in DEFAULT)) return;

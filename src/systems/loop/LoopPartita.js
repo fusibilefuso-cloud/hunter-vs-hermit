@@ -13,7 +13,9 @@
 import { SETTINGS } from '../../settings.js';
 import { HokenDrop } from './HokenDrop.js';
 import { Salvataggio } from './Salvataggio.js';
+import { ramoDi } from '../potenziamenti/Catalogo.js';
 import { dropMinimo, bonusFascia, pedaggio, risolviNonTrovati } from './RegoleLoop.js';
+import { LoopChiusura } from './LoopChiusura.js';
 
 const L = SETTINGS.LOOP;
 const LOG = SETTINGS.DEBUG.LOG_PREFIX;
@@ -22,7 +24,9 @@ export class LoopPartita {
   /** @param {{ruolo, taglia, scena, mappa, locale, ia, rng?}} o  `taglia` già prelevata dallo stash */
   constructor({ ruolo, taglia, scena, mappa, locale, ia, rng = Math.random }) {
     Object.assign(this, { ruolo, taglia, scena, mappa, locale, ia, rng });
-    this.pila = taglia;                              // hoken in mano al giocatore locale
+    this.ramo = ramoDi(ruolo, locale.tipoArma);      // ramo dei potenziamenti giocato (si perdono alla morte)
+    this._potPersi = 0;
+    this.pila = taglia;                            // hoken in mano al giocatore locale
     this.pilaIA = L.IA_RILASCIA ? L.IA_TAGLIA : 0;   // carico dell'IA (solo per provare la slice)
     this.drops = [];
     this.dropProprio = null;                         // hoken lasciati dal locale (uno solo)
@@ -91,6 +95,7 @@ export class LoopPartita {
   abbandona() {
     if (this.fase === 'finita') return;
     this._conto.persi += this.pila + (this.dropProprio?.quantita ?? 0);
+    Salvataggio.perdiPotenziamenti(this.ramo);   // uscire in partita vale come morire
     this.fase = 'finita';
     console.log(`${LOG} Loop: partita abbandonata, hoken persi`);
   }
@@ -154,6 +159,7 @@ export class LoopPartita {
 
   _sconfitta(vincitore) {
     this._conto.persi += this.pila; this.pila = 0;
+    this._potPersi = Salvataggio.perdiPotenziamenti(this.ramo);
     const d = this.dropProprio;
     if (d) {                                   // hoken lasciati prima di morire
       if (this.ruolo === 'hermit') {           // nascosti: l'IA non li cerca → 90/5/5
@@ -177,42 +183,7 @@ export class LoopPartita {
     }
   }
 
-  _chiudi(titolo, sub, vince, nota = '', continua = false) {
-    this.fase = 'finita';
-    const rientro = continua ? 0 : this.pila + this._ritorno; // in serie gli hoken restano in mano
-    if (!continua) Salvataggio.aggiungiHoken(rientro);
-    const c = this._conto;
-    const righe = [`Hoken portati: ${this.taglia}`];
-    if (c.guadagnati) righe.push(`Guadagnati: +${c.guadagnati}`);
-    if (c.persi) righe.push(`Persi: −${c.persi}`);
-    if (c.bruciati) righe.push(`Bruciati: −${c.bruciati}`);
-    if (this._ritorno) righe.push(`Ritrovati al rientro: +${this._ritorno}`);
-    if (nota) righe.push(nota);
-    if (!continua) righe.push(`<b>Stash ora: ${Salvataggio.hoken} hoken</b>`);
-    this.esito = { titolo, sub, righe, vince, rientro, continua, portati: continua ? this.pila : 0 };
-    console.log(`${LOG} Loop: ${titolo} — rientrano ${rientro} hoken`);
-  }
-
-  // ---- Interni ----
-
-  _crea(pos, q, opz) {
-    const d = new HokenDrop(this.scena, this.mappa, pos, q, opz);
-    this.drops.push(d);
-    return d;
-  }
-
-  _togli(d) {
-    d.rimuovi();
-    this.drops = this.drops.filter(x => x !== d);
-  }
-
-  _vicino(pos) {
-    let best = null, dMin = L.RAGGIO_RACCOLTA;
-    for (const d of this.drops) {
-      if (!d.visibilePer(this.ruolo)) continue;
-      const dist = d.distanzaDa(pos);
-      if (dist < dMin) { dMin = dist; best = d; }
-    }
-    return best;
-  }
 }
+
+// Metodi spostati in LoopChiusura.js (file sotto 200 righe)
+Object.defineProperties(LoopPartita.prototype, Object.getOwnPropertyDescriptors(LoopChiusura));

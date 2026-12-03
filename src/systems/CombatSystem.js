@@ -8,8 +8,11 @@ import { SETTINGS }    from '../settings.js';
 import { Arrow }       from '../entities/Arrow.js';
 import { DropManager } from './DropManager.js';
 import { FuocoSystem } from './FuocoSystem.js';
+import { ZoneFuoco }   from './ZoneFuoco.js';
+import { SangueSystem } from './SangueSystem.js';
 import { applicaImpatto } from './ImpattoProiettile.js';
 import { aggiornaAlberiCaduti, gestisciCaduta } from './AlberiSystem.js';
+import { CombatOggetti } from './CombatOggetti.js';
 
 const { PLAYER, MAPPA, SANDBOX } = SETTINGS;
 const { ARCO } = SETTINGS.HUNTER;
@@ -23,6 +26,9 @@ export class CombatSystem {
     this.giocatori   = [];   // tutti i giocatori registrati (per caduta alberi e fuoco)
     this.distrazioni = [];   // { pos, t } richiami attivi
     this.fuoco       = new FuocoSystem(this);
+    this.zoneFuoco   = new ZoneFuoco(this);            // Giovanna d'Arco
+    this.sangue      = new SangueSystem(scena, mappa); // Macellaio
+    this.sistemiTrappole = [];                         // TrapSystem extra (campo prove dell'allenamento)
     this.dropManager = new DropManager(scena, mappa);
     this.dropManager.spargiAmbiente();
     this._raycaster  = new THREE.Raycaster();
@@ -55,6 +61,8 @@ export class CombatSystem {
     this.distrazioni.forEach(d => { d.t -= delta; });
     this.distrazioni = this.distrazioni.filter(d => d.t > 0);
     this.fuoco.aggiorna(delta);
+    this.zoneFuoco.aggiorna(delta);
+    this.sangue.aggiorna(delta);
     aggiornaAlberiCaduti(this);
     const vivi = bersagli.filter(b => b.vivo);
     const test = (x, y, z) => this._testImpatto(x, y, z, vivi);
@@ -146,72 +154,14 @@ export class CombatSystem {
     if (!hit) return null;
 
     const albero = hit.object.userData.albero;
-    if (albero) return { tipo: 'albero', albero };
+    if (albero) return { tipo: 'albero', albero, distanza: hit.distance };
     const giocatore = vivi.find(b => b.corpo === hit.object);
     if (!giocatore) return null;
     const h = giocatore._altezza ?? PLAYER.ALTEZZA;
     const piedi = giocatore.corpo.position.y - h / 2;
-    return { tipo: 'giocatore', giocatore, testa: hit.point.y >= piedi + h * ARCO.TESTA_QUOTA };
-  }
-
-  /**
-   * Colpo d'accetta su un albero; se cade lo toglie dalle collisioni.
-   * @returns {boolean} true se l'albero è stato abbattuto
-   */
-  colpisciAlbero(albero, daPosizione) {
-    const dir = new THREE.Vector3(
-      albero.gruppo.position.x - daPosizione.x, 0,
-      albero.gruppo.position.z - daPosizione.z,
-    );
-    if (dir.lengthSq() < 1e-6) dir.set(1, 0, 0);
-    dir.normalize();
-    const abbattuto = albero.colpisci(dir);
-    if (abbattuto) gestisciCaduta(this, albero);
-    this._minimap?.emetti(daPosizione, 'accetta');
-    return abbattuto;
-  }
-  /**
-   * Lancia un oggetto dell'inventario (raycast immediato, gittata limitata).
-   * Se colpisce un giocatore e fa danno lo consuma; altrimenti cade a terra.
-   */
-  lanciaOggetto(tipo, origine, direzione, tiratore, bersagli) {
-    const danno = SANDBOX.DANNO_LANCIO[tipo] ?? 0;
-    this._raycaster.set(origine, direzione);
-    this._raycaster.far = SANDBOX.GITTATA_LANCIO;
-    const vivi = bersagli.filter(b => b.vivo && b !== tiratore);
-    const hit = this._raycaster.intersectObjects(vivi.map(b => b.corpo), false)[0];
-    this._raycaster.far = Infinity;
-
-    const g = hit && vivi.find(b => b.corpo === hit.object);
-    if (g && danno > 0) {
-      const morto = g.subiDanno(danno);
-      tiratore.notifica(morto ? '💀 Eliminato!' : `${tipo} colpisce! (-${danno})`);
-      return true;
-    }
-    // Atterra davanti al lanciatore (o sul bersaglio): resta raccoglibile
-    const punto = g ? hit.point.clone() : origine.clone().addScaledVector(
-      new THREE.Vector3(direzione.x, 0, direzione.z).normalize(), SANDBOX.DISTANZA_ATTERRAGGIO);
-    this.dropManager.spawnSingolo(tipo, punto);
-    // Una pietra che cade a terra fa rumore: esca per le IA
-    if (tipo === 'pietra' && !g) this.creaDistrazione(punto.clone(), SANDBOX.RICHIAMO_PIETRA.DURATA);
-    tiratore.notifica(g ? 'Nessun danno' : 'Mancato');
-    return false;
-  }
-
-  // ---- Distrazioni (richiamo per le IA) --------------------
-
-  creaDistrazione(pos, durata = SANDBOX.DISTRAZIONE.DURATA) {
-    this.distrazioni.push({ pos, t: durata });
-    this._minimap?.emetti(pos, 'freccia');
-  }
-
-  /** Posizione della distrazione attiva udibile da pos (null se nessuna) */
-  distrazioneUdibile(pos) {
-    const r2 = SANDBOX.DISTRAZIONE.RAGGIO ** 2;
-    for (const d of this.distrazioni) {
-      const dx = d.pos.x - pos.x, dz = d.pos.z - pos.z;
-      if (dx * dx + dz * dz <= r2) return d.pos;
-    }
-    return null;
+    return { tipo: 'giocatore', giocatore, distanza: hit.distance, testa: hit.point.y >= piedi + h * ARCO.TESTA_QUOTA };
   }
 }
+
+// Metodi spostati in CombatOggetti.js (file sotto 200 righe)
+Object.defineProperties(CombatSystem.prototype, Object.getOwnPropertyDescriptors(CombatOggetti));

@@ -21,6 +21,8 @@ export function applicaImpatto(c, f, imp) {
     const danno = Math.round(f.danno * (imp.testa ? ARCO.TESTA_MOLT : 1));
     const morto = g.subiDanno(danno);
     if (f.tipo === 'fuoco' && !morto) g.brucia?.(SETTINGS.ALBERO.FUOCO.USTIONE);
+    if (f.isAccetta && !morto && t.ha?.('macellaio')) c.sangue.applica(g);   // anche l'accetta lanciata fa sanguinare
+    if (f.tipo === 'fuoco' && t.ha?.('giovanna')) c.zoneFuoco.crea(f.mesh.position, t);
     if (f.tipo === 'rumore') c.creaDistrazione(f.mesh.position.clone(), tipoCfg.RICHIAMO);
     t.notifica(morto ? '💀 Eliminato!' : `${imp.testa ? '🎯 Alla testa!' : 'Colpito!'} (-${danno})`);
     if (f.isAccetta) {   // l'accetta cade ai piedi del bersaglio
@@ -33,6 +35,7 @@ export function applicaImpatto(c, f, imp) {
 
   if (imp.tipo === 'albero' || imp.tipo === 'terreno') {
     f.conficca(imp.albero ?? null);
+    if (f.tipo === 'fuoco' && t.ha?.('giovanna')) c.zoneFuoco.crea(f.mesh.getWorldPosition(new THREE.Vector3()), t);
     if (f.tipo === 'rumore') c.creaDistrazione(f.mesh.getWorldPosition(new THREE.Vector3()), tipoCfg.RICHIAMO);
     t.notifica(messaggioFermata(c, f, imp));
     return false;

@@ -2,6 +2,10 @@
 // settings.js — Costanti globali del gioco
 // ============================================================
 
+import { POTENZIAMENTI } from './costanti/potenziamenti.js';
+import { LOOP } from './costanti/loop.js';
+import { AUDIO } from './costanti/audio.js';
+
 export const SETTINGS = {
   MAPPA: {
     LARGHEZZA: 160,
@@ -13,6 +17,7 @@ export const SETTINGS = {
     SEED: 42,                 // usato solo se SEED_CASUALE è false
     SEED_CASUALE: true,       // mappa procedurale: nuovo seed a ogni partita
     SOTTOBOSCO: { CIUFFI: 9000, FOGLIE: 7000, MUSCHIO: 1200 }, // fogliame sul pavimento
+    NEVE: { NUM: 1800, SCATOLA: 40, ALTEZZA: 18, VELOCITA: 1.6, DERIVA: 0.5, DIMENSIONE: 0.1 }, // fiocchi attorno alla camera (impostazione «Neve»)
     STELLE: { NUM: 900, RAGGIO: 150 },                         // cielo notturno
     COLORE_TERRENO: 0x101b0b,
     COLORE_CIELO: 0x03070a,   // notte scura, solo la luna illumina
@@ -28,6 +33,13 @@ export const SETTINGS = {
       RAGGIO_MAX: 2.8,
       FATTORE_VELOCITA: 0.5,    // moltiplicatore velocità dentro la pozza
       RUMORE_INTERVALLO: 0.45,  // s tra due onde sonar mentre si corre nella pozza
+    },
+    ZONE: {   // zone che nascondono il nemico (world/ZoneOcculte.js); NUM 0 = tipo disattivato (nebbia/ombra spente per ora)
+      DIST_SPAWN: 10,
+      SCOPERTA: 2.5,          // dentro il grano da accovacciati ti notano solo entro questa distanza
+      GRANO:  { NUM: 9, RAGGIO_MIN: 3, RAGGIO_MAX: 4.5, ALTEZZA: 1.6, DENSITA: 2.5 },
+      NEBBIA: { NUM: 0, RAGGIO_MIN: 6, RAGGIO_MAX: 9, OPACITA: 0.16, FATTORE: 0.4 },   // FATTORE: visione IA
+      OMBRA:  { NUM: 0, RAGGIO_MIN: 4, RAGGIO_MAX: 6, OPACITA: 0.14, FATTORE: 0.55 },
     },
     PIOGGIA: { GOCCE: 3500, AREA: 60, ALTEZZA: 20, VELOCITA: 16 }, // pioggia continua attorno al giocatore
     LOOT: { FOGLIE: 14, PIETRE: 9, LEGNO: 7 }, // oggetti sparsi (pochi)
@@ -94,7 +106,7 @@ export const SETTINGS = {
       },
     },
     ACCETTA: {
-      DANNO: 50,
+      DANNO: 25,                // dimezzato: da vicino toglieva troppa vita
       CADENZA: 0.7,
       DISTANZA_MAX: 2.0,
       AFFILATURA_MAX: 100,
@@ -104,7 +116,8 @@ export const SETTINGS = {
       CARICA_DANNO: 1.6,
       CARICA_USURA: 2,          // moltiplicatore usura del colpo carico
       PARATA: { RIDUZIONE: 0.7, USURA: 8 },   // tasto destro: riduce il danno subito
-      LANCIO: { DANNO: 60, VELOCITA: 30, GRAVITA: 9.8 }, // G
+      LANCIO: { DANNO: 60, VELOCITA: 30, GRAVITA: 9.8,
+        CARICA_TEMPO: 0.8, POTENZA_MIN: 0.45, VEL_MIN: 0.6 }, // G tenuto (Ti prendo): più carica = più danno e velocità
     },
   },
   ALBERO: {
@@ -162,61 +175,14 @@ export const SETTINGS = {
     DISTANZA_MIN_TRAPPOLE: 5,
     WAYPOINT_TIMEOUT:      15,
   },
-  // ---- Loop di gioco: hoken / haken (vedi docs/LOOP.md; valori [T] da tarare) ----
-  LOOP: {
-    CHIAVE_STORAGE: 'hh-loop',
-    STASH_INIZIALE: 3,          // hoken di un nuovo salvataggio
-    PORTA_MAX: 5,               // massimo di hoken portabili in partita
-    SOGLIE_FASCIA: [1, 3],      // fasce di taglia: 0 | 1-2 | 3+
-    BONUS_FASCIA: 0.25,         // vincita extra per fascia di chi vince
-    DURATA_MIN_DROP: 60,        // s: sotto questa durata la morte non lascia il drop minimo
-    TEMPO_LOOT: 120,            // s per cercare/raccogliere dopo l'uccisione
-    PEDAGGIO: 1,                // hoken bruciato all'uscita dell'Eremita (se ha raccolto hoken)
-    PENALE_TIMEOUT: 1,          // hoken bruciati dall'Hunter a timer scaduto
-    CONVERSIONE: 15,            // haken per hoken (a tasso pieno)
-    CONVERSIONE_ECCESSO: 5,     // haken per hoken oltre il tetto giornaliero
-    TETTO_GIORNO: 20,           // hoken convertibili al giorno a tasso pieno
-    NON_TROVATI: { SVANISCE: 0.90, PROPRIETARIO: 0.05 }, // il resto va all'avversario
-    RAGGIO_RACCOLTA: 2.4,
-    // Solo per provare la slice: l'IA porta e rilascia hoken (nel design finale non lo fa)
-    IA_RILASCIA: true,
-    IA_TAGLIA: 2,
-  },
+  POTENZIAMENTI,  // ---- Potenziamenti acquistabili con hoken (vedi systems/potenziamenti/Catalogo.js) ----
+  LOOP,  // ---- Loop di gioco: hoken / haken (vedi docs/LOOP.md; valori [T] da tarare) ----
   // ---- Impostazioni utente (persistite in localStorage) --------
   IMPOSTAZIONI: {
     CHIAVE_STORAGE: 'hh-impostazioni',
-    DEFAULT: { audioDisattivo: false, volume: 0.5, giorno: false }, // volume 0..1 (× AUDIO.VOLUME_MASTER)
+    DEFAULT: { audioDisattivo: false, volume: 0.5, giorno: false, neve: false }, // volume 0..1 (× AUDIO.VOLUME_MASTER)
   },
-  // ---- Audio (sintesi procedurale Web Audio, nessun file) -----
-  AUDIO: {
-    VOLUME_MASTER: 0.8,
-    // Suoni 3D (passi dell'avversario): attenuazione 'inverse' + filtro che attutisce da lontano
-    POSIZIONALE: {
-      DIST_RIF: 2.5,          // sotto questa distanza volume pieno
-      ROLLOFF: 1.2,           // più alto = il volume cala più in fretta
-      DIST_MAX: 35,           // oltre non si sente (e non si creano nodi audio)
-      FILTRO_MAX: 16000,      // taglio alti a distanza zero
-      FILTRO_MIN: 1800,
-      FILTRO_PER_UNITA: 0.15, // freq = FILTRO_MAX / (1 + distanza × questo)
-    },
-    PIOGGIA: {
-      VOLUME: 0.5,
-      GOCCE_FOGLIE: 14,     // tic di gocce sulle foglie al secondo
-      GOCCE_CHIOMA: 1.2,    // "plink" più grossi che cadono dalla chioma al secondo
-    },
-    PASSI: {
-      VOLUME: 0.9,
-      // Lunghezza di un passo in unità di gioco (determina cadenza e fase del bob)
-      LUNGHEZZA: { CAMMINATA: 3.6, CORSA: 4.7, ACCOVACCIATO: 2.5 },
-      VOLUME_STILE: { CAMMINATA: 0.55, CORSA: 1.0, ACCOVACCIATO: 0.2 },
-      LUNGHEZZA_IA: 2.2,       // lunghezza passo delle IA (vanno a 3–6 u/s)
-      VELOCITA_CORSA_IA: 5,    // sopra questa velocità l'IA "corre" (passo più forte)
-      VOLUME_IA: 1.3,          // le IA sono lontane: compensa un po' l'attenuazione
-      LARGHEZZA_SENTIERO_EXTRA: 0.3, // tolleranza oltre il bordo del sentiero
-      ATTERRAGGIO_MIN: 2.5,   // velocità verticale minima (u/s) per sentire l'atterraggio
-      ATTERRAGGIO_MAX: 14,    // velocità a cui l'atterraggio è al massimo volume
-    },
-  },
+  AUDIO,  // ---- Audio (sintesi procedurale Web Audio, nessun file) -----
   DEBUG: {
     MOSTRA_HITBOX: false,
     MOSTRA_FPS: true,

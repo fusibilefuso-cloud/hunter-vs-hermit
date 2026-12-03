@@ -29,7 +29,7 @@ function ciclaTipo(h) {
   h.tipoFreccia = TIPI[(TIPI.indexOf(h.tipoFreccia) + 1) % TIPI.length];
   const c = ARCO.TIPI[h.tipoFreccia];
   const scorta = c.costo ? ` (${h.inventario.conta(c.costo)}× ${c.costo})` : '';
-  h.ultimaAzione = `Freccia: ${c.nome}${scorta}`;
+  h.ultimaAzione = `Freccia: ${h.nomeFreccia}${scorta}`;
 }
 
 function scocca(h) {
